@@ -1,0 +1,30 @@
+/* Scholar — drop Scholar-Italic.otf into public/fonts/ to activate */
+/* @font-face {
+  font-family: "Scholar";
+  src: url("https://pub-f09c7110794d4047bb5ccd3367706b9c.r2.dev/fonts/scholar-italic.woff")
+    format("woff");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+} */
+
+@font-face {
+  font-family: "Scholar";
+  src: url("https://pub-f09c7110794d4047bb5ccd3367706b9c.r2.dev/fonts/scholar-italic.woff")
+    format("woff");
+  font-style: italic;
+}
+
+@font-face {
+  font-family: "HelveticaNeue";
+  src: url("https://pub-f09c7110794d4047bb5ccd3367706b9c.r2.dev/fonts/HelveticaNeueRoman.woff")
+    format("woff");
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "HelveticaNeue";
+  src: url("https://pub-f09c7110794d4047bb5ccd3367706b9c.r2.dev/fonts/HelveticaNeueMedium.woff")
+    format("woff");
+  font-weight: 500;
+}

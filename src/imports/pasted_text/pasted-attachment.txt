@@ -1,0 +1,174 @@
+APP: Afterword — "A gift for the people you love"
+A personal legacy preservation platform where people document their life stories, memories, and practical information, then make it available to loved ones as a beautifully crafted gift. This is a mobile-first React PWA.
+
+━━ TECH STACK ━━
+• React 18 + Vite
+• React Router v6 (createBrowserRouter, RouterProvider)
+• Tailwind CSS with custom design tokens in tailwind.config.js
+• Supabase JS v2 — auth, database (PostgreSQL), storage
+• @google/generative-ai — Gemini 2.0 Flash for AI Story Interviewer
+• Resend — email via fetch to api.resend.com
+• Vercel deployment
+
+━━ DESIGN TOKENS — tailwind.config.js ━━
+colors: { canvas: '#FBFBF8', white: '#FFFFFF', mist: '#DBE3E9', 'deep-blue': '#4A6FA5', cornflower: '#6AA6DA', pear: '#E1E5AC', coral: '#F4845F', night: '#111111', 'mid-grey': '#6B7280' }
+fontFamily: { scholar: ['Scholar', 'Georgia', 'serif'], helvetica: ['Helvetica Neue', 'Helvetica', 'system-ui', 'sans-serif'] }
+
+━━ ENV VARIABLES ━━
+VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_GOOGLE_AI_API_KEY, VITE_RESEND_API_KEY, VITE_APP_URL
+
+━━ PROJECT STRUCTURE ━━
+src/lib/supabase.js — createClient(VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY)
+src/lib/gemini.js — GoogleGenerativeAI(VITE_GOOGLE_AI_API_KEY), export getModel()
+src/contexts/AuthContext.jsx — session, user, loading, signIn, signUp, signOut
+src/contexts/VaultContext.jsx — stories, memories, recipients, capsules, vaultItems, fetchAll(), counts
+src/components/layout/AppShell.jsx — 390px centered wrapper + desktop sidebar
+src/components/layout/NavBar.jsx — bottom nav with active tab state
+src/components/layout/QuickAddSheet.jsx — global bottom sheet, triggered by + button
+src/components/ui/ — Button, Card, ChapterCard, PersonAvatar, Badge, InputField, BottomSheet
+src/pages/ — one file per route
+src/hooks/useAuth.js, useVault.js, useRecipients.js
+
+━━ DESKTOP WRAPPER — AppShell.jsx ━━
+Outer div: w-screen h-screen bg-canvas flex flex-row justify-center
+App column: w-full max-w-[390px] h-full relative overflow-hidden bg-canvas
+Desktop sidebar (hidden on mobile, show on lg+): w-60 flex-shrink-0 hidden lg:flex flex-col justify-center gap-6 pl-8
+Sidebar content: "Afterword" in font-scholar italic text-night text-2xl, tagline text-mid-grey text-sm, QR code image pointing to VITE_APP_URL, "Best experienced on mobile" text-mid-grey text-xs
+All app content renders inside the 390px column.
+
+━━ AUTH FLOW ━━
+AuthContext: on mount, supabase.auth.getSession() → set session. Subscribe to onAuthStateChange → update session/user. Expose: { user, session, loading, signUp(email, pass), signIn(email, pass), signOut() }
+ProtectedRoute component: if loading → show spinner. If !session → navigate('/welcome'). If session → render Outlet.
+All routes under /home, /legacy, /vault, /people, /checkin, /settings wrapped in ProtectedRoute.
+After signUp: supabase trigger auto-creates users row. Navigate to /onboarding/recipients.
+After signIn: navigate to /home.
+
+━━ GLOBAL STATE — VaultContext.jsx ━━
+On auth: fetch from Supabase in parallel: stories count, memories count, recipients list, recent 2 entries.
+Expose: { storiesCount, memoriesCount, recipients, recentEntries, loading, refetch() }
+Individual screens fetch their own detailed data (stories list, etc.) using local state + useEffect.
+
+━━ NAVIGATION BAR — NavBar.jsx ━━
+Fixed bottom. bg-night rounded-t-[20px] h-[68px] w-full max-w-[390px].
+5 items evenly spaced. Icons: Canvas, 50% opacity inactive, 100% active.
+Active tab determined by useLocation() matching route prefix.
+Center + button: absolute top-[-8px] left-[50%] translate-x-[-50%]. bg-pear rounded-full w-12 h-12. On click: setQuickAddOpen(true).
+QuickAddSheet is a global component that slides up from bottom when open.
+Show NavBar only on /home, /legacy/*, /vault/*, /people/*, not on /legacy/interview, /legacy/capsule/new.
+
+━━ BOTTOM SHEETS ━━
+BottomSheet base component: fixed inset-0 z-50. Overlay: bg-black/40. Sheet: absolute bottom-0 w-full max-w-[390px] bg-canvas rounded-t-[20px] pb-safe. Drag handle: w-10 h-1 bg-mist mx-auto mt-3 rounded-full. Animated: translate-y-0 when open, translate-y-full when closed. Transition: duration-300 ease-out.
+
+━━ PWA ━━
+public/manifest.json: name "Afterword", short_name "Afterword", display "standalone", theme_color "#111111", background_color "#FBFBF8", start_url "/", icons at 192px and 512px.
+src/sw.js: service worker with cache-first strategy for static assets, network-first for API calls.
+index.html head: link rel="manifest", meta theme-color #111111, apple-mobile-web-app-capable, apple-touch-icon.
+
+━━ SCREEN-BY-SCREEN PLAN ━━
+
+/ SPLASH
+Full screen bg-night. "Afterword" font-scholar italic text-5xl text-canvas centered. "A gift for the people you love" text-canvas/50 text-sm mt-2. Button "Begin" bg-canvas text-night full-width at bottom. On mount: check session → if exists, navigate('/home') immediately. If no session, show splash for 500ms then render.
+
+/welcome
+Full screen bg-[#4A6FA5] (deep-blue). No back button. "Leave them everything." font-scholar italic text-5xl text-canvas centered, line-height 1.2. "Your stories, your wisdom, your voice — preserved forever for the people who matter most." text-canvas/65 text-base mt-4. Two buttons fixed bottom: "Begin Your Legacy" bg-night text-canvas, "I have an account" border border-canvas/50 text-canvas. Begin → /onboarding/recipients. I have account → /onboarding/account (but show sign in form).
+
+/onboarding/recipients
+bg-night. Back button Canvas 40%. "Who are you building this for?" font-scholar italic text-3xl text-canvas max-w-xs. Subtitle text-canvas/55. Three input rows: no box — just bottom-border Canvas/30. Each row: left avatar circle bg-deep-blue, initial letter. Right: name text input, placeholder font-scholar italic text-canvas/30. Add another link. "These people will receive your gift someday." text-canvas/30. Store in local state array. "Continue" button Canvas at bottom. "I'll add them later" link below. Validate: at least one name entered OR allow skip. On continue: store recipients array in sessionStorage for after account creation. Navigate → /onboarding/account.
+
+/onboarding/account
+bg-canvas. Progress bar: 3px bg-deep-blue at top, 25% width. "Create your account" font-scholar italic. "Everything here is yours alone. Private and permanent." text-mid-grey. Email input, password input (show/hide toggle). "or" divider. "Continue with Google" button (Supabase OAuth: supabase.auth.signInWithOAuth({ provider: 'google' })). "Continue" button bg-night on submit → supabase.auth.signUp(). Handle: email already exists error. Loading state on button. On success → /onboarding/about.
+
+/onboarding/about
+bg-canvas. Progress 40%. "A little about you" font-scholar italic. Photo upload: tap circle → input type=file → upload to Supabase storage avatars bucket → save URL. Three inputs: full_name (required), year_of_birth (number), city (optional). On continue: UPDATE users SET full_name, year_of_birth, city, avatar_url WHERE id = user.id. Navigate → /onboarding/trusted.
+
+/onboarding/trusted
+bg-canvas. Progress 60%. "Who will carry this forward?" font-scholar italic. Coral explanation card: "When the time comes, this is the person who makes sure your story reaches everyone it was meant for." Inputs: trusted_contact_name, trusted_contact_email. Relationship chips: Spouse/Partner/Child/Sibling/Parent/Best friend — tap to select, store as trusted_contact_relationship. "They won't hear from us until you want them to." On continue: UPDATE users SET trusted_contact_name, trusted_contact_email, trusted_contact_relationship. Navigate → /onboarding/checkin.
+
+/onboarding/checkin
+bg-canvas. Progress 80%. "How often do you want to add to your story?" font-scholar italic. 2x2 grid cards: 30 days/Dedicated, 60 days/Regular (pre-selected), 90 days/Occasional, 6 months/When inspired. Tap to select — selected card gets bg-pear border-night. Reassurance card: "You'll always get a heads-up first." On continue: UPDATE users SET checkin_interval_days = selected, last_checkin_at = now(). Navigate → /onboarding/complete.
+
+/onboarding/complete
+bg-night. "Your vault is ready." font-scholar italic text-4xl text-canvas. "Everything you add here is a gift. Take your time." Summary card bg-white: Vault owner (from users.full_name), Trusted person (trusted_contact_name), Check-in every (checkin_interval_days days). Then: INSERT into recipients all names saved in sessionStorage from /onboarding/recipients. UPDATE users SET onboarding_complete = true. "Begin your story" button bg-canvas text-night → navigate('/home').
+
+/home — HOME DASHBOARD
+bg-canvas. Has NavBar. VaultContext provides counts. Stat Card / Hero: bg-deep-blue, shows real stories.count + memories.count combined as "chapters". Two small stat cards: pear (memories count), coral (recipients count). AI Nudge Card: bg-night, dynamically generated — query recipients to find first one with no personal_message → show "Record a message for [name]". Else show "Add a memory today." "Your chapters" section: horizontal scroll of 5 ChapterCard mini components. Tapping each → correct route. "Your people" section: horizontal scroll of PersonAvatar components from VaultContext.recipients (no percentages). "Recent" section: 2 most recent items from stories+memories ordered by created_at. All data fetched on mount via useVault hook.
+
+/legacy — LEGACY TAB HOME
+bg-canvas. Has NavBar, Legacy active. AI Nudge Card same logic as home. "Your chapters" section. Five ChapterCard / Full components stacked: My Story → /legacy/stories, Memories → /legacy/memories, Letters to Loved Ones → /legacy/capsules (filtered), Life Timeline → /legacy/timeline, Capsules → /legacy/capsules.
+
+/legacy/interview — AI STORY INTERVIEWER
+bg-night. No NavBar. Progress bar top (3px bg-deep-blue showing question progress out of 5). Back button Canvas. "My Story" text-canvas center. "Save draft" text-deep-blue right (saves current conversation to interview_sessions table).
+STATE: messages array [{role: 'user'|'model', parts: [{text: string}]}], questionCount (0-5), isLoading, generatedStory.
+GEMINI SETUP: const genAI = new GoogleGenerativeAI(VITE_GOOGLE_AI_API_KEY). const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash', systemInstruction: 'You are a warm, curious life story interviewer helping someone preserve their memories as a gift for their loved ones. Ask ONE focused open-ended question at a time about a meaningful moment, experience, or period in their life. After exactly 5 user responses, write a beautifully crafted first-person narrative (300-500 words) that sounds like their authentic voice. Start the narrative response with a compelling title on its own line, then two newlines, then the story.' }). const chat = model.startChat({ history: messages }).
+ON MOUNT: call chat.sendMessage('Start the interview. Ask your first question.') → display response as first AI question.
+USER SUBMITS: append user message to messages → setIsLoading(true) → chat.sendMessage(userInput) → append model response → increment questionCount → if questionCount === 5 → set generatedStory → navigate('/legacy/interview/result', { state: { story: generatedStory, messages } }).
+UI: sparkle icon Canvas 30%, AI question font-scholar italic text-2xl text-canvas max-w-xs, textarea (transparent, 2px deep-blue top border only, placeholder text-canvas/20), bottom toolbar: mic Icon Circle, 5 progress dots, Next button.
+
+/legacy/interview/result — STORY GENERATED
+bg-canvas. Uses location.state.story. Parse title (first line) and body (rest). "Your story is ready." font-scholar italic. Deep-blue card: story title, word count, 2-line preview. "Add to My Story" button bg-night → INSERT into stories { user_id, title, body, ai_generated: true } → navigate('/legacy/stories'). "Edit before saving" button → show editable textarea over the story.
+
+/legacy/stories — STORY LIST
+bg-canvas. NavBar Legacy. SELECT * FROM stories WHERE user_id = user.id ORDER BY created_at DESC. Standard List Card per story: book icon, title, date+word_count. Mood badge. FAB sparkle → /legacy/interview. Empty state: no stories yet, prominent AI interview CTA.
+
+/legacy/memories — MEMORY GALLERY
+bg-canvas. NavBar Legacy. SELECT * FROM memories ORDER BY created_at DESC. 2-column photo grid. Featured first item. FAB + → /legacy/memories/new. Empty state.
+
+/legacy/memories/new — MEMORY CREATION
+bg-canvas. No NavBar. Photo upload → Supabase storage memories bucket → store URL in array. Title input. Body textarea. "Who was there?" → multi-select from recipients (PersonAvatar chips). Mood select. On save: INSERT into memories → navigate back.
+
+/legacy/capsules — CAPSULES LIST
+bg-canvas. NavBar Legacy. SELECT * FROM capsules WHERE user_id = user.id ORDER BY created_at DESC. Capsule card per item: Night initial circle, recipient name, Delivery Badge (trigger_type text). Content icons. "Create capsule" dashed card. FAB + → /legacy/capsule/new.
+
+/legacy/capsule/new — CAPSULE COMPOSER
+bg-night. No NavBar. Selector rows: For (select from recipients dropdown), Open when (on_passing/date/event), Contains (icon row). Writing area: transparent textarea, 2px deep-blue top border. Bottom toolbar: mic, image, link icons. "Seal capsule" → INSERT into capsules { is_sealed: true, sealed_at: now() } → navigate back.
+
+/vault — VAULT HOME
+bg-canvas. NavBar Vault active. "For when they need it". SELECT count(*) per category from vault_items WHERE user_id = user.id. Show nudge card with count (e.g. "You've added 3 of 8 things"). 2-col grid of 8 category cards. Each tap → /vault/:category. No preparedness score, no rings, no percentages.
+
+/vault/:category — CATEGORY DETAIL
+bg-canvas. NavBar Vault. :category = financial|legal|medical|digital|property|contacts|wishes|documents. SELECT * FROM vault_items WHERE user_id = user.id AND category = :category. Standard List Card per item. Empty state with "Add account" button. FAB + → opens add form as bottom sheet.
+
+/vault/:category/new — ADD ITEM (bottom sheet)
+BottomSheet over category detail. Inputs: title (required), subtitle, masked_number (optional), notes (textarea). "The story behind this" collapsible textarea. Voice note row (mock for now). On save: INSERT into vault_items → close sheet → refetch list.
+
+/people — PEOPLE TAB
+bg-canvas. NavBar People active. SELECT * FROM recipients WHERE user_id = user.id. Standard List Card per recipient. PersonAvatar (Show Labels = false) on left, name + relationship center, chevron right. ZERO percentages, ZERO coverage rings. "Add a loved one" dashed card. On tap → /people/:id.
+
+/people/:id — RECIPIENT DETAIL
+bg-canvas. NavBar People. SELECT from recipients WHERE id = :id. Show name (font-scholar text-3xl), relationship. "Preview as Emma" button → /people/:id/preview. "Edit package" button. "What they have": check stories/memories/capsules assigned to this recipient. "What they're missing": items with "Add →" links. All based on real data from Supabase.
+
+/people/:id/preview — PREVIEW MODE
+PINNED BANNER (position fixed top-0 z-50): bg-pear h-11 w-full max-w-[390px]. Left: eye icon + "Previewing as [name]" font-scholar italic text-night. Right: "Exit" text-coral → navigate(-1).
+BELOW BANNER: render RecipientView component (same as /r/:token) with props: userId = user.id, recipientId = :id, isPreview = true. All content loads from the logged-in user's data filtered for this recipient. The Pear banner never scrolls away (fixed positioning).
+
+/r/:token — RECIPIENT EXPERIENCE (PUBLIC)
+bg-night. No NavBar. No auth required. On mount: SELECT * FROM unlock_tokens WHERE token = :token AND is_active = true. If found: UPDATE unlock_tokens SET first_accessed_at = now() WHERE token = :token AND first_accessed_at IS NULL. Fetch: SELECT * FROM users WHERE id = unlock_tokens.user_id. SELECT * FROM recipients WHERE id = unlock_tokens.recipient_id. SELECT stories/memories/capsules assigned to recipient_id.
+Render RecipientView: "Afterword" wordmark Canvas 40%. Personal letter card (Canvas bg): recipient's personal_message from recipients table, voice note if voice_note_url exists. "Everything [name] left for you." ChapterCard/Full list for assigned content. If token invalid: show "This link is no longer active" night bg centered.
+
+/checkin — CHECK-IN SCREEN
+bg-canvas. No NavBar. "Good to see you." font-scholar italic text-4xl. Date. Deep-blue circle 88px with pear check icon. "I'm here" tap → UPDATE users SET last_checkin_at = now(). Show success state. "While you're here" suggestion card. Navigate to /home on success.
+
+/settings — SETTINGS
+bg-canvas. NavBar People. PersonAvatar (Show Labels = true) with stats chips. Standard List Card settings rows. "Preview my vault" → /people/[first recipient]/preview. Each row navigates to appropriate sub-screen.
+
+━━ GENERATE RECIPIENT LINK FEATURE ━━
+In /people/:id, show "Generate shareable link" button. On click: INSERT into unlock_tokens { user_id, recipient_id, is_active: true } returning token. Show the URL: VITE_APP_URL + '/r/' + token. Copy-to-clipboard button. This is how owners share the vault with loved ones.
+
+━━ QUICK ADD SHEET — QuickAddSheet.jsx ━━
+Global BottomSheet. BottomSheetHandle. "What do you want to add?" font-scholar italic text-xl. 2-col grid: 6 QuickAddOptionCards. Story → navigate('/legacy/interview'). Memory → navigate('/legacy/memories/new'). Voice Note → navigate('/legacy/interview') (same for now). Letter → navigate('/legacy/capsule/new'). Capsule → navigate('/legacy/capsule/new'). Vault Item → navigate('/vault').
+
+━━ ERROR HANDLING ━━
+Supabase errors: show inline error message below the relevant field or in a toast notification (bottom of screen, bg-night text-canvas). Gemini errors: show "Something went wrong — tap to retry" in the interview view. Auth errors: show specific message (email taken, wrong password). Network errors: show offline state.
+
+━━ LOADING STATES ━━
+Auth loading: full-screen spinner on Canvas bg. Data loading: skeleton cards (mist-colored rectangles) in lists. Button loading: spinner replaces button text + disabled state. AI response loading: animated three-dot pulse in Canvas on Night bg.
+
+━━ BUILD PRIORITY ORDER ━━
+1. AppShell (390px wrapper + desktop sidebar) + NavBar + QuickAddSheet + ProtectedRoute
+2. AuthContext + Supabase client + /welcome + /onboarding/* (all 8 steps)
+3. VaultContext + /home + /legacy + ChapterCard + PersonAvatar components
+4. AI Story Interviewer (/legacy/interview + /legacy/interview/result with Gemini)
+5. /people + /people/:id + /people/:id/preview (Preview as Emma — the demo money shot)
+6. /r/:token recipient experience + generate link feature
+7. /vault + /legacy/capsules + /legacy/capsule/new + /checkin
+8. PWA manifest + service worker + final Vercel deploy

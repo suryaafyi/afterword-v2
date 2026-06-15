@@ -1,0 +1,46 @@
+/* Hide all scrollbars globally */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+/* Utility class for explicit no-scrollbar */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Alias for components using scrollbar-hide */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ── Safe area & fake status bar fix ── */
+html {
+  /* Respect iOS notch/dynamic island */
+  padding-top: env(safe-area-inset-top, 0px);
+  background: #111111; /* matches night bg so notch area blends */
+}
+
+/* Hide all Figma-imported fake status bars */
+.fake-status-bar {
+  display: none !important;
+}
